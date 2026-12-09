@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import TextIO
 
+from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.exceptions import TelegramNetworkError
@@ -81,6 +82,23 @@ def release_process_lock() -> None:
         _PROCESS_LOCK = None
 
 
+async def start_health_server() -> web.AppRunner:
+    app = web.Application()
+
+    async def health(_request: web.Request) -> web.Response:
+        return web.json_response({"status": "ok", "service": "barber_bot"})
+
+    app.router.add_get("/", health)
+    app.router.add_get("/health", health)
+
+    port = int(os.getenv("PORT", "10000"))
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", port).start()
+    logging.getLogger(__name__).info("Health server port %s da ishga tushdi.", port)
+    return runner
+
+
 async def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -111,12 +129,14 @@ async def main() -> None:
     )
 
     await bot.delete_webhook(drop_pending_updates=True)
+    health_runner = await start_health_server()
     try:
         await dp.start_polling(bot)
     except asyncio.CancelledError:
         await dp.stop_polling()
         raise
     finally:
+        await health_runner.cleanup()
         await bot.session.close()
         await engine.dispose()
         release_process_lock()
