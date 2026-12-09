@@ -31,3 +31,5 @@ async def init_models(engine: AsyncEngine) -> None:
                 await conn.execute(text("ALTER TABLE bookings ADD COLUMN service_type VARCHAR(20) DEFAULT 'hair'"))
             if "duration_minutes" not in booking_columns:
                 await conn.execute(text("ALTER TABLE bookings ADD COLUMN duration_minutes INTEGER DEFAULT 30"))
+            if "reminder_sent" not in booking_columns:
+                await conn.execute(text("ALTER TABLE bookings ADD COLUMN reminder_sent BOOLEAN NOT NULL DEFAULT 0"))

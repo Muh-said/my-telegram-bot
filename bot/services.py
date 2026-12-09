@@ -12,7 +12,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from bot.config import Settings
 from bot.i18n import t
@@ -121,6 +121,11 @@ def welcome_text(lang: str | None, full_name: str, settings: Settings, current_d
 def booking_window(settings: Settings) -> tuple[date, date]:
     today = datetime.now(ZoneInfo(settings.timezone)).date()
     return today, today + timedelta(days=settings.booking_days_ahead - 1)
+
+
+def booking_week_window(settings: Settings) -> tuple[date, date]:
+    start, configured_end = booking_window(settings)
+    return start, min(configured_end, start + timedelta(days=6))
 
 
 def booking_history_bounds(today: date, period: str) -> tuple[date, date] | None:
@@ -391,6 +396,62 @@ async def notify_customer(bot: Bot, session: AsyncSession, booking: Booking, sho
         await bot.send_message(booking.user_id, text, reply_markup=reply_markup)
     except TelegramAPIError as exc:
         log.warning("Foydalanuvchi %s ga xabar yuborilmadi: %s", booking.user_id, exc)
+
+
+async def send_due_booking_reminders(
+    bot: Bot,
+    session_factory: async_sessionmaker,
+    settings: Settings,
+    now: datetime | None = None,
+) -> int:
+    timezone = ZoneInfo(settings.timezone)
+    current = now or datetime.now(timezone)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone)
+    else:
+        current = current.astimezone(timezone)
+
+    window_start = current + timedelta(minutes=9)
+    window_end = current + timedelta(minutes=10)
+    sent_count = 0
+    async with session_factory() as session:
+        bookings = list((await session.scalars(
+            select(Booking).where(
+                Booking.status == "accepted",
+                Booking.reminder_sent.is_(False),
+                Booking.booking_date >= window_start.date(),
+                Booking.booking_date <= window_end.date(),
+            )
+        )).all())
+
+        for booking in bookings:
+            starts_at = datetime.combine(booking.booking_date, booking.booking_time).replace(tzinfo=timezone)
+            if not window_start <= starts_at <= window_end:
+                continue
+
+            user = await session.get(User, booking.user_id)
+            shop = await session.get(Shop, booking.shop_id)
+            if user is None or shop is None:
+                continue
+
+            text = t(
+                user.lang,
+                "booking_reminder",
+                shop=shop.name,
+                date=f"{booking.booking_date:%d.%m.%Y}",
+                time=f"{booking.booking_time:%H:%M}",
+            )
+            try:
+                await bot.send_message(booking.user_id, text)
+            except TelegramAPIError as exc:
+                log.warning("Bron eslatmasi %s foydalanuvchiga yuborilmadi: %s", booking.user_id, exc)
+                continue
+
+            booking.reminder_sent = True
+            await session.commit()
+            sent_count += 1
+
+    return sent_count
 
 
 async def notify_shop_admins_booking_decision(

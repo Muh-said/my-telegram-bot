@@ -16,6 +16,7 @@ from bot.config import load_settings
 from bot.db import init_models, make_session_factory
 from bot.handlers import admin, menu, start, superadmin, user
 from bot.middlewares import ContextMiddleware
+from bot.services import send_due_booking_reminders
 
 _PROCESS_LOCK: TextIO | None = None
 
@@ -99,6 +100,15 @@ async def start_health_server() -> web.AppRunner:
     return runner
 
 
+async def booking_reminder_loop(bot: Bot, session_factory, settings) -> None:
+    while True:
+        try:
+            await send_due_booking_reminders(bot, session_factory, settings)
+        except Exception:
+            logging.getLogger(__name__).exception("Bron eslatmalarini tekshirishda xato.")
+        await asyncio.sleep(15)
+
+
 async def main() -> None:
     logging.basicConfig(
         level=logging.INFO,
@@ -130,12 +140,15 @@ async def main() -> None:
 
     await bot.delete_webhook(drop_pending_updates=True)
     health_runner = await start_health_server()
+    reminder_task = asyncio.create_task(booking_reminder_loop(bot, session_factory, settings))
     try:
         await dp.start_polling(bot)
     except asyncio.CancelledError:
         await dp.stop_polling()
         raise
     finally:
+        reminder_task.cancel()
+        await asyncio.gather(reminder_task, return_exceptions=True)
         await health_runner.cleanup()
         await bot.session.close()
         await engine.dispose()

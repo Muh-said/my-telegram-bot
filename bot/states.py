@@ -5,7 +5,6 @@ class BookingStates(StatesGroup):
     await_address = State()
     await_shop = State()
     await_service = State()
-    await_month = State()
     await_day = State()
     await_time = State()
 

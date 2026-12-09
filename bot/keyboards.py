@@ -132,12 +132,19 @@ def months_kb(shop_id: int, months: list[str]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=_grid(buttons, 3))
 
 
-def days_kb(shop_id: int, days: list[date]) -> InlineKeyboardMarkup:
+def days_kb(shop_id: int, days: list[date], lang: str = "uz") -> InlineKeyboardMarkup:
+    weekday_keys = (
+        "weekday_mon", "weekday_tue", "weekday_wed", "weekday_thu",
+        "weekday_fri", "weekday_sat", "weekday_sun",
+    )
     buttons = [
-        InlineKeyboardButton(text=f"{d:%d.%m}", callback_data=DayCB(shop_id=shop_id, day=d.isoformat()).pack())
+        InlineKeyboardButton(
+            text=f"{t(lang, weekday_keys[d.weekday()])} {d:%d.%m}",
+            callback_data=DayCB(shop_id=shop_id, day=d.isoformat()).pack(),
+        )
         for d in days
     ]
-    return InlineKeyboardMarkup(inline_keyboard=_grid(buttons, 4))
+    return InlineKeyboardMarkup(inline_keyboard=_grid(buttons, 2))
 
 
 def times_kb(shop_id: int, day: date, slots: list[time]) -> InlineKeyboardMarkup:

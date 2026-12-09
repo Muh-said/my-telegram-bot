@@ -68,6 +68,7 @@ from bot.middlewares import ContextMiddleware
 from bot.models import Booking, Shop, User
 from bot.services import (
     SERVICE_DURATIONS,
+    booking_week_window,
     booking_history_bounds,
     create_booking,
     find_shops_by_address,
@@ -75,6 +76,7 @@ from bot.services import (
     is_http_url,
     is_google_maps_url,
     normalize_district,
+    send_due_booking_reminders,
     time_greeting,
     welcome_text,
     working_slots,
@@ -339,6 +341,8 @@ def test_all_keyboards_buttons_and_links():
     assert is_google_maps_url("https://www.google.com/maps/place/test") is True
     assert is_google_maps_url("https://google.com.evil.example/maps") is False
     assert is_google_maps_url("https://[invalid") is False
+    monday_button = days_kb(1, [date(2026, 12, 7)], "uz").inline_keyboard[0][0]
+    assert monday_button.text == f"{t('uz', 'weekday_mon')} 07.12"
 
     shop_url = Shop(
         id=1,
@@ -438,6 +442,78 @@ async def test_init_models_migrates_existing_sqlite_shop_table(tmp_path: Path):
         assert "maps_url" in columns
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_booking_reminders_are_sent_once_to_accepted_users(tmp_path: Path):
+    db_file = tmp_path / "reminders.db"
+    settings = make_test_settings(f"sqlite+aiosqlite:///{db_file.as_posix()}")
+    engine, session_factory = make_session_factory(settings.database_url)
+    await init_models(engine)
+    bot = make_fake_bot()
+    now = datetime(2026, 12, 9, 23, 50, tzinfo=ZoneInfo(settings.timezone))
+    reminder_datetime = now + timedelta(minutes=10)
+
+    try:
+        async with session_factory() as session:
+            user = User(tg_id=321, full_name="Test User", lang="uz")
+            shop = Shop(
+                name="Night Barber",
+                category="barber",
+                address="Street 1",
+                district="Olmazor",
+                open_hour=0,
+                close_hour=24,
+            )
+            session.add_all([user, shop])
+            await session.commit()
+            await session.refresh(shop)
+
+            session.add_all([
+                Booking(
+                    user_id=user.tg_id,
+                    customer_name=user.full_name,
+                    shop_id=shop.id,
+                    booking_date=reminder_datetime.date(),
+                    booking_time=reminder_datetime.time(),
+                    service_type="hair",
+                    duration_minutes=45,
+                    status="accepted",
+                ),
+                Booking(
+                    user_id=user.tg_id,
+                    customer_name=user.full_name,
+                    shop_id=shop.id,
+                    booking_date=reminder_datetime.date(),
+                    booking_time=reminder_datetime.time(),
+                    service_type="hair",
+                    duration_minutes=45,
+                    status="pending",
+                ),
+            ])
+            await session.commit()
+
+        sent = await send_due_booking_reminders(bot, session_factory, settings, now=now)
+        assert sent == 1
+        bot.send_message_mock.assert_awaited_once()
+        assert "10 daqiqa" in bot.send_message_mock.await_args.args[1]
+
+        async with session_factory() as session:
+            bookings = list((await session.scalars(select(Booking).order_by(Booking.id))).all())
+            assert bookings[0].reminder_sent is True
+            assert bookings[1].reminder_sent is False
+
+        assert await send_due_booking_reminders(bot, session_factory, settings, now=now) == 0
+        bot.send_message_mock.assert_awaited_once()
+    finally:
+        await engine.dispose()
+
+
+def test_booking_week_window_is_limited_to_seven_days():
+    settings = make_test_settings("sqlite+aiosqlite:///:memory:")
+    start, end = booking_week_window(settings)
+    assert start <= end
+    assert (end - start).days <= 6
 
 
 @pytest.mark.asyncio
@@ -720,12 +796,6 @@ async def test_full_bot_flows(tmp_path: Path):
             days=2
         )
         ym = f"{target_day:%Y-%m}"
-        await dp.feed_update(
-            bot,
-            make_callback_update(
-                next_id(), 2001, "Client Vali", MonthCB(shop_id=shop.id, ym=ym).pack()
-            ),
-        )
         await dp.feed_update(
             bot,
             make_callback_update(

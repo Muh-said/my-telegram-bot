@@ -57,6 +57,7 @@ class Booking(Base):
     service_type: Mapped[str] = mapped_column(String(20), default="hair")
     duration_minutes: Mapped[int] = mapped_column(Integer, default=30)
     status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | accepted | rejected
+    reminder_sent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

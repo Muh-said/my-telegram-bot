@@ -1,5 +1,4 @@
-from calendar import monthrange
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
@@ -10,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from bot.callbacks import (
     BookingServiceCB,
     DayCB,
-    MonthCB,
     ShopCB,
     TimeCB,
 )
@@ -20,14 +18,13 @@ from bot.keyboards import (
     booking_service_kb,
     days_kb,
     main_menu_kb,
-    months_kb,
     shops_list_kb,
     times_kb,
 )
 from bot.models import Shop, User
 from bot.services import (
     SERVICE_DURATIONS,
-    booking_window,
+    booking_week_window,
     create_booking,
     find_shops_by_address,
     free_slots_range,
@@ -64,7 +61,7 @@ async def _expire_session(callback: CallbackQuery, state: FSMContext, lang: str)
     await delete_selection_message(callback)
 
 
-# ---------- address -> shop -> service -> month -> day -> time ----------
+# ---------- address -> shop -> service -> day -> time ----------
 
 @router.message(BookingStates.await_address, F.text)
 async def got_address(message: Message, state: FSMContext, session: AsyncSession, settings: Settings, lang: str) -> None:
@@ -156,10 +153,10 @@ async def booking_service_selected(
         return
 
     duration = SERVICE_DURATIONS[callback_data.kind]
-    start, end = booking_window(settings)
+    start, end = booking_week_window(settings)
     free = await free_slots_range(session, shop, start, end, settings, duration)
-    months = sorted({f"{day:%Y-%m}" for day, slots in free.items() if slots})
-    if not months:
+    days = [day for day, slots in free.items() if slots]
+    if not days:
         await state.clear()
         await callback.message.answer(t(lang, "no_free_days"))
         return
@@ -170,61 +167,8 @@ async def booking_service_selected(
         service_type=callback_data.kind,
         duration_minutes=duration,
     )
-    await state.set_state(BookingStates.await_month)
-    await callback.message.answer(t(lang, "choose_month"), reply_markup=months_kb(shop.id, months))
-
-
-@router.callback_query(BookingStates.await_month, MonthCB.filter())
-async def month_selected(
-    callback: CallbackQuery,
-    callback_data: MonthCB,
-    session: AsyncSession,
-    settings: Settings,
-    state: FSMContext,
-    lang: str,
-) -> None:
-    data = await state.get_data()
-    if data.get("shop_id") != callback_data.shop_id or data.get("service_type") not in SERVICE_DURATIONS:
-        await _expire_session(callback, state, lang)
-        return
-
-    try:
-        year_str, month_str = callback_data.ym.split("-", 1)
-        year, month = int(year_str), int(month_str)
-        start = date(year, month, 1)
-        end = date(year, month, monthrange(year, month)[1])
-    except ValueError:
-        await callback.answer(t(lang, "invalid_action"), show_alert=True)
-        return
-
-    await callback.answer()
-    await delete_selection_message(callback)
-    if not isinstance(callback.message, Message):
-        return
-
-    shop = await _get_active_shop(session, callback_data.shop_id)
-    if shop is None:
-        await state.clear()
-        await callback.message.answer(t(lang, "shop_not_found"))
-        return
-
-    window_start, window_end = booking_window(settings)
-    start, end = max(start, window_start), min(end, window_end)
-    if start > end:
-        await state.clear()
-        await callback.message.answer(t(lang, "no_free_days"))
-        return
-
-    duration_minutes = SERVICE_DURATIONS[data["service_type"]]
-    free = await free_slots_range(session, shop, start, end, settings, duration_minutes)
-    days = [d for d, slots in free.items() if slots]
-    if not days:
-        await state.clear()
-        await callback.message.answer(t(lang, "no_free_days"))
-        return
-
     await state.set_state(BookingStates.await_day)
-    await callback.message.answer(t(lang, "choose_day"), reply_markup=days_kb(shop.id, days))
+    await callback.message.answer(t(lang, "choose_day"), reply_markup=days_kb(shop.id, days, lang))
 
 
 @router.callback_query(BookingStates.await_day, DayCB.filter())
@@ -258,7 +202,7 @@ async def day_selected(
         await callback.message.answer(t(lang, "shop_not_found"))
         return
 
-    window_start, window_end = booking_window(settings)
+    window_start, window_end = booking_week_window(settings)
     if not window_start <= day <= window_end:
         await state.clear()
         await callback.message.answer(t(lang, "no_free_slots"))
@@ -347,7 +291,6 @@ async def time_selected(
 
 @router.callback_query(ShopCB.filter())
 @router.callback_query(BookingServiceCB.filter())
-@router.callback_query(MonthCB.filter())
 @router.callback_query(DayCB.filter())
 @router.callback_query(TimeCB.filter())
 async def expired_booking_callback(callback: CallbackQuery, state: FSMContext, lang: str) -> None:
