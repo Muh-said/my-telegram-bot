@@ -83,8 +83,9 @@ T: dict[str, dict[str, str]] = {
             "• /language — tilni almashtirish.\n\n"
             "Bron qilish uchun «Boshqa sartaroshxona bron qilish»ni tanlang, tuman nomini yozing "
             "(O'/Ö, G'/Ğ, Sh/Ş, Ch/Ç eski-yangi yozuvlari va ruscha nom ishlaydi), "
-            "so'ng sartaroshxona, xizmat, oy, kun va vaqtni tanlang.\n"
+            "so'ng sartaroshxona va xizmatni tanlab, kelasi 7 kun ichidagi bo'sh kun hamda vaqtni belgilang.\n"
             "Bron tasdiqlash uchun adminiga yuboriladi.\n\n"
+            "Bron tasdiqlansa, boshlanishidan 10 daqiqa oldin eslatma keladi.\n\n"
             "«Hamma bronlar»da o'z bronlaringiz holatini ko'rasiz."
         ),
         "instructions_admin": (
@@ -238,8 +239,9 @@ T: dict[str, dict[str, str]] = {
             "• /language — изменить язык.\n\n"
             "Для бронирования выберите «Забронировать в барбершопе», введите район "
             "(подходят старые/новые узбекские буквы и русское название), "
-            "затем выберите барбершоп, услугу, месяц, день и время.\n"
+            "затем выберите барбершоп и услугу, а после — свободный день и время в ближайшие 7 дней.\n"
             "Бронь отправится админу на подтверждение.\n\n"
+            "После подтверждения напоминание придёт за 10 минут до начала.\n\n"
             "«Все брони» показывает ваши бронирования и их статус."
         ),
         "instructions_admin": (
@@ -393,8 +395,10 @@ T: dict[str, dict[str, str]] = {
             "• /language — change the language.\n\n"
             "To book, choose «Book at a barbershop», enter your district "
             "(old/new Uzbek spelling and Russian names are accepted), then choose "
-            "a shop, service, month, day, and time. The booking goes to the admin "
+            "a shop and service, then choose an available day and time in the next 7 days. "
+            "The booking goes to the admin "
             "for approval.\n\n"
+            "If confirmed, a reminder is sent 10 minutes before it starts.\n\n"
             "«All bookings» shows your bookings and their statuses."
         ),
         "instructions_admin": (

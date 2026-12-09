@@ -2,7 +2,7 @@
 
 Uch tilda ishlaydi: O'zbek, Русский, English. Uch rol bor:
 
-- **Foydalanuvchi** — tilni tanlaydi, tuman/manzil bo'yicha sartaroshxonani topadi, xizmat turi, oy, kun va vaqtni tanlab bron yuboradi, «Hamma bronlar»da holatini ko'radi.
+- **Foydalanuvchi** — tilni tanlaydi, tuman/manzil bo'yicha sartaroshxonani topadi, xizmat turi va kelasi 7 kundagi bo'sh kun/vaqtdan bron yuboradi, «Hamma bronlar»da holatini ko'radi.
 - **Admin** (sartaroshxona egasi) — o'ziga biriktirilgan joy uchun yangi bronlarni **Qabul qilish** yoki **Rad etish**.
 - **Bosh admin** — `.env`dagi `SUPER_ADMIN_IDS` ro'yxatida. Yangi sartaroshxona qo'shadi/o'chiradi va hamkor admin tayinlaydi/o'chiradi.
 
@@ -33,8 +33,13 @@ Uch tilda ishlaydi: O'zbek, Русский, English. Uch rol bor:
 - **✂️ Sartaroshxona** → tuman yoki manzil nomi kiritiladi (kirill/lotin o'zbekcha va ruscha nomlar normalizatsiya qilinadi; kerak bo'lsa `GROQ_API_KEY` orqali aniqlashtiriladi).
 - Topilgan sartaroshxonalar ro'yxatidan joy tanlanadi (xarita koordinatasi yoki URL bo'lsa **📍 Google Maps** tugmasi chiqadi).
 - Xizmat turi tanlanadi: Soch (45 daqiqa), Soqol (30 daqiqa), Soch + soqol (1 soat 15 daqiqa).
-- Oy → kun → bo'sh vaqt tugmalari. Vaqt tanlanganda bron **pending** holatida adminga boradi.
+- Kelasi 7 kun ichidagi bo'sh kun → vaqt tugmalari. Vaqt tanlanganda bron **pending** holatida adminga boradi.
 - Admin **✅ Qabul qilish** yoki **❌ Rad etish** bosadi, foydalanuvchiga xabar ketadi.
+- Tasdiqlangan bron uchun boshlanishidan 10 daqiqa oldin eslatma yuboriladi.
+
+## Render Free cheklovi
+
+Render Free Web Service uzoq vaqt so'rov bo'lmasa uxlab qolishi mumkin. Servis uxlaganida Telegram bot va eslatma tekshiruvchisi ham ishlamaydi, shuning uchun eslatma o'z vaqtida yetib borishi kafolatlanmaydi. Eslatmalarni barqaror ishlatish uchun pullik, uxlamaydigan servisdan foydalaning yoki servisni tashqi uptime-monitor bilan muntazam uyg'oq saqlang.
 
 ## Sozlamalar (`.env`)
 
