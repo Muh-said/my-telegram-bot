@@ -22,6 +22,8 @@ async def init_models(engine: AsyncEngine) -> None:
 
         if str(engine.url).startswith("sqlite"):
             shop_columns = {row[1] for row in (await conn.execute(text("PRAGMA table_info(shops)"))).all()}
+            if "maps_url" not in shop_columns:
+                await conn.execute(text("ALTER TABLE shops ADD COLUMN maps_url VARCHAR(2048)"))
             if "weekly_off_day" not in shop_columns:
                 await conn.execute(text("ALTER TABLE shops ADD COLUMN weekly_off_day INTEGER"))
             booking_columns = {row[1] for row in (await conn.execute(text("PRAGMA table_info(bookings)"))).all()}

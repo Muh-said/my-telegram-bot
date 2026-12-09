@@ -76,8 +76,8 @@ def main_menu_kb(lang: str, role: str) -> ReplyKeyboardMarkup:
 def location_or_skip_kb(lang: str) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
+            [KeyboardButton(text=t(lang, "btn_send_maps_link"))],
             [KeyboardButton(text=t(lang, "btn_share_location"), request_location=True)],
-            [KeyboardButton(text=t(lang, "btn_skip"))],
         ],
         resize_keyboard=True,
         one_time_keyboard=True,
@@ -87,6 +87,10 @@ def location_or_skip_kb(lang: str) -> ReplyKeyboardMarkup:
 def shop_maps_url(shop: Shop) -> str:
     if shop.latitude is not None and shop.longitude is not None:
         return f"https://www.google.com/maps/search/?api=1&query={shop.latitude},{shop.longitude}"
+
+    maps_url = (shop.maps_url or "").strip()
+    if _is_http_url(maps_url):
+        return maps_url
 
     address = (shop.address or "").strip()
     if _is_http_url(address):
@@ -100,7 +104,8 @@ def shops_list_kb(shops: list[Shop], lang: str) -> InlineKeyboardMarkup:
     for shop in shops:
         rows.append([InlineKeyboardButton(text=f"🏪 {shop.name}", callback_data=ShopCB(shop_id=shop.id).pack())])
         has_coordinates = shop.latitude is not None and shop.longitude is not None
-        if has_coordinates or _is_http_url(shop.address):
+        has_maps_url = _is_http_url(shop.maps_url) or _is_http_url(shop.address)
+        if has_coordinates or has_maps_url:
             rows.append([InlineKeyboardButton(text=t(lang, "btn_open_maps"), url=shop_maps_url(shop))])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

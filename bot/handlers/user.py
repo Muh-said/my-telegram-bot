@@ -88,7 +88,8 @@ async def got_address(message: Message, state: FSMContext, session: AsyncSession
     await state.set_state(BookingStates.await_shop)
     shop_cards: list[str] = []
     for shop in shown_shops:
-        address = t(lang, "shop_map_link_label") if is_http_url(shop.address) else (shop.address or "—")
+        has_map_link = is_http_url(shop.maps_url) or is_http_url(shop.address)
+        address = t(lang, "shop_map_link_label") if has_map_link else (shop.address or "—")
         shop_cards.append(t(
             lang,
             "shop_result",

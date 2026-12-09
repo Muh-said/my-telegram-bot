@@ -54,6 +54,19 @@ def is_http_url(value: str | None) -> bool:
     return parsed.scheme.lower() in {"http", "https"} and bool(parsed.netloc)
 
 
+def is_google_maps_url(value: str | None) -> bool:
+    try:
+        parsed = urlparse((value or "").strip())
+        host = (parsed.hostname or "").lower().rstrip(".")
+    except ValueError:
+        return False
+    is_google_host = host == "google.com" or host.endswith(".google.com")
+    return (
+        parsed.scheme.lower() in {"http", "https"}
+        and (is_google_host or host in {"maps.app.goo.gl", "goo.gl"})
+    )
+
+
 def service_label(lang: str | None, service_type: str | None) -> str:
     kind = service_type if service_type in SERVICE_DURATIONS else "hair"
     return t(lang, f"service_{kind}")

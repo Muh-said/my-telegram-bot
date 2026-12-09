@@ -19,6 +19,7 @@ from bot.keyboards import (
     shop_hours_kb,
 )
 from bot.models import Shop, User
+from bot.services import is_google_maps_url
 from bot.states import AddShopStates, AssignAdminStates, RemovePartnerStates, RemoveShopStates
 
 log = logging.getLogger(__name__)
@@ -139,14 +140,55 @@ async def add_shop_close_hour(
     await bot.send_message(callback.from_user.id, t(lang, "sa_ask_location"), reply_markup=location_or_skip_kb(lang))
 
 
-@router.message(AddShopStates.location, F.location, HasRole("superadmin"))
+@router.message(AddShopStates.location, ButtonText("btn_send_maps_link"), HasRole("superadmin"))
+async def add_shop_maps_link_prompt(message: Message, lang: str) -> None:
+    await message.answer(t(lang, "sa_ask_maps_url"))
+
+
 @router.message(AddShopStates.location, ButtonText("btn_skip"), HasRole("superadmin"))
+async def add_shop_skip(
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    lang: str,
+    role: str,
+) -> None:
+    await _save_added_shop(message, state, session, lang, role)
+
+
+@router.message(AddShopStates.location, F.text, HasRole("superadmin"))
+async def add_shop_maps_link(
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    lang: str,
+    role: str,
+) -> None:
+    maps_url = (message.text or "").strip()
+    if not is_google_maps_url(maps_url):
+        await message.answer(t(lang, "sa_bad_maps_url"), reply_markup=location_or_skip_kb(lang))
+        return
+    await _save_added_shop(message, state, session, lang, role, maps_url=maps_url)
+
+
+@router.message(AddShopStates.location, F.location, HasRole("superadmin"))
 async def add_shop_finish(
     message: Message,
     state: FSMContext,
     session: AsyncSession,
     lang: str,
     role: str,
+) -> None:
+    await _save_added_shop(message, state, session, lang, role)
+
+
+async def _save_added_shop(
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    lang: str,
+    role: str,
+    maps_url: str | None = None,
 ) -> None:
     data = await state.get_data()
     name = (data.get("name") or "").strip()
@@ -167,6 +209,7 @@ async def add_shop_finish(
         category="barber",
         address=address,
         district=(data.get("district") or "").strip(),
+        maps_url=maps_url,
         latitude=latitude,
         longitude=longitude,
         open_hour=int(open_hour),

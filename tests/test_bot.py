@@ -18,9 +18,9 @@ from aiogram.methods import (
     SendMessage,
     TelegramMethod,
 )
-from aiogram.types import CallbackQuery, Chat, Message, Update
+from aiogram.types import CallbackQuery, Chat, Location, Message, Update
 from aiogram.types import User as TgUser
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 BOT_ROOT = Path(__file__).resolve().parents[1]
 if str(BOT_ROOT) not in sys.path:
@@ -73,6 +73,7 @@ from bot.services import (
     find_shops_by_address,
     free_slots_range,
     is_http_url,
+    is_google_maps_url,
     normalize_district,
     time_greeting,
     welcome_text,
@@ -330,7 +331,14 @@ def test_all_keyboards_buttons_and_links():
         t("uz", "btn_history_month"),
     ]
 
-    assert len(location_or_skip_kb("uz").keyboard) == 2
+    location_kb = location_or_skip_kb("uz")
+    assert len(location_kb.keyboard) == 2
+    assert location_kb.keyboard[0][0].text == t("uz", "btn_send_maps_link")
+    assert location_kb.keyboard[1][0].request_location is True
+    assert is_google_maps_url("https://maps.app.goo.gl/test") is True
+    assert is_google_maps_url("https://www.google.com/maps/place/test") is True
+    assert is_google_maps_url("https://google.com.evil.example/maps") is False
+    assert is_google_maps_url("https://[invalid") is False
 
     shop_url = Shop(
         id=1,
@@ -346,6 +354,13 @@ def test_all_keyboards_buttons_and_links():
         latitude=41.3,
         longitude=69.2,
     )
+    shop_with_maps_url = Shop(
+        id=5,
+        name="LinkShop",
+        address="Street 2",
+        district="Yakkasaroy",
+        maps_url="https://maps.app.goo.gl/linkshop",
+    )
     shop_bad_url = Shop(id=3, name="BadUrl", address="https://", district="Yunusobod")
     shop_text = Shop(id=4, name="Plain", address="Navoi 12", district="Shayxontohur")
 
@@ -353,14 +368,15 @@ def test_all_keyboards_buttons_and_links():
     assert is_http_url(shop_bad_url.address) is False
     assert "41.3,69.2" in shop_maps_url(shop_coords)
     assert shop_maps_url(shop_url) == "https://maps.app.goo.gl/test"
+    assert shop_maps_url(shop_with_maps_url) == "https://maps.app.goo.gl/linkshop"
     assert shop_maps_url(shop_text).startswith("https://www.google.com/maps/search/")
 
-    markup = shops_list_kb([shop_url, shop_coords, shop_bad_url, shop_text], "uz")
+    markup = shops_list_kb([shop_url, shop_coords, shop_bad_url, shop_text, shop_with_maps_url], "uz")
     flat = [btn for row in markup.inline_keyboard for btn in row]
     url_buttons = [btn for btn in flat if btn.url is not None]
     cb_buttons = [btn for btn in flat if btn.callback_data is not None]
-    assert len(url_buttons) == 2  # only valid URL and coords get link buttons
-    assert len(cb_buttons) == 4
+    assert len(url_buttons) == 3  # valid legacy URL, coordinates, and maps_url
+    assert len(cb_buttons) == 5
     for btn in cb_buttons:
         callback_data = btn.callback_data
         assert callback_data is not None
@@ -397,6 +413,31 @@ def test_all_keyboards_buttons_and_links():
 
 
 # ---------- 3. Services & race-condition tests ----------
+
+
+@pytest.mark.asyncio
+async def test_init_models_migrates_existing_sqlite_shop_table(tmp_path: Path):
+    db_file = tmp_path / "legacy.db"
+    engine, _ = make_session_factory(f"sqlite+aiosqlite:///{db_file.as_posix()}")
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(text(
+                "CREATE TABLE shops ("
+                "id INTEGER PRIMARY KEY, name VARCHAR(120), category VARCHAR(20), "
+                "address VARCHAR(255), district VARCHAR(120), latitude FLOAT, "
+                "longitude FLOAT, open_hour INTEGER, close_hour INTEGER, is_active BOOLEAN)"
+            ))
+
+        await init_models(engine)
+
+        async with engine.connect() as conn:
+            columns = {
+                row[1]
+                for row in (await conn.execute(text("PRAGMA table_info(shops)"))).all()
+            }
+        assert "maps_url" in columns
+    finally:
+        await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -541,7 +582,7 @@ async def test_full_bot_flows(tmp_path: Path):
         )
         await dp.feed_update(
             bot,
-            make_message_update(next_id(), 9001, "Boss", "https://maps.app.goo.gl/top"),
+            make_message_update(next_id(), 9001, "Boss", "12 Navoi Street"),
         )
         await dp.feed_update(
             bot, make_message_update(next_id(), 9001, "Boss", "Chilonzor")
@@ -555,7 +596,12 @@ async def test_full_bot_flows(tmp_path: Path):
             make_callback_update(next_id(), 9001, "Boss", ShopHourCB(hour=21).pack()),
         )
         await dp.feed_update(
-            bot, make_message_update(next_id(), 9001, "Boss", t("uz", "btn_skip"))
+            bot,
+            make_message_update(next_id(), 9001, "Boss", t("uz", "btn_send_maps_link")),
+        )
+        await dp.feed_update(
+            bot,
+            make_message_update(next_id(), 9001, "Boss", "https://maps.app.goo.gl/top"),
         )
 
         async with session_factory() as s:
@@ -566,7 +612,40 @@ async def test_full_bot_flows(tmp_path: Path):
                 shop.name == "Top Barber"
                 and shop.open_hour == 9
                 and shop.close_hour == 21
+                and shop.address == "12 Navoi Street"
+                and shop.maps_url == "https://maps.app.goo.gl/top"
             )
+
+        # A second shop can be added by sharing a Telegram location instead.
+        await dp.feed_update(
+            bot,
+            make_callback_update(next_id(), 9001, "Boss", SACB(action="add_shop").pack()),
+        )
+        await dp.feed_update(bot, make_message_update(next_id(), 9001, "Boss", "Geo Barber"))
+        await dp.feed_update(bot, make_message_update(next_id(), 9001, "Boss", "Yunusobod Street 3"))
+        await dp.feed_update(bot, make_message_update(next_id(), 9001, "Boss", "Yunusobod"))
+        await dp.feed_update(
+            bot,
+            make_callback_update(next_id(), 9001, "Boss", ShopHourCB(hour=10).pack()),
+        )
+        await dp.feed_update(
+            bot,
+            make_callback_update(next_id(), 9001, "Boss", ShopHourCB(hour=20).pack()),
+        )
+        await dp.feed_update(
+            bot,
+            make_message_update(
+                next_id(),
+                9001,
+                "Boss",
+                location=Location(latitude=41.3, longitude=69.2),
+            ),
+        )
+        async with session_factory() as s:
+            geo_shop = await s.scalar(select(Shop).where(Shop.name == "Geo Barber"))
+            assert geo_shop is not None
+            assert geo_shop.latitude == 41.3 and geo_shop.longitude == 69.2
+            assert geo_shop.maps_url is None
 
         # 2. Superadmin assigns partner 5001 (who already started bot)
         await dp.feed_update(

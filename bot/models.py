@@ -17,6 +17,7 @@ class Shop(Base):
     category: Mapped[str] = mapped_column(String(20), default="barber", index=True)
     address: Mapped[str] = mapped_column(String(255))
     district: Mapped[str] = mapped_column(String(120), default="")
+    maps_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     open_hour: Mapped[int] = mapped_column(Integer, default=9)
