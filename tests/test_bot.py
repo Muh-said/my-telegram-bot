@@ -310,10 +310,11 @@ def test_all_keyboards_buttons_and_links():
     for role in ("user", "admin", "superadmin"):
         kb = main_menu_kb("uz", role)
         texts = [btn.text for row in kb.keyboard for btn in row]
-        booking_button_key = (
-            "btn_barber_booking_admin" if role == "admin" else "btn_barber_booking"
-        )
-        assert t("uz", booking_button_key) in texts
+        if role == "admin":
+            assert t("uz", "btn_barber_booking") not in texts
+            assert t("uz", "btn_barber_booking_admin") not in texts
+        else:
+            assert t("uz", "btn_barber_booking") in texts
         assert t("uz", "btn_all_bookings") in texts
         assert t("uz", "btn_instructions") in texts
         if role == "admin":

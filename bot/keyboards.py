@@ -52,11 +52,10 @@ def lang_kb() -> InlineKeyboardMarkup:
 
 
 def main_menu_kb(lang: str, role: str) -> ReplyKeyboardMarkup:
-    booking_button_key = "btn_barber_booking_admin" if role == "admin" else "btn_barber_booking"
-    rows = [
-        [KeyboardButton(text=t(lang, booking_button_key))],
-        [KeyboardButton(text=t(lang, "btn_all_bookings")), KeyboardButton(text=t(lang, "btn_instructions"))],
-    ]
+    rows = []
+    if role != "admin":
+        rows.append([KeyboardButton(text=t(lang, "btn_barber_booking"))])
+    rows.append([KeyboardButton(text=t(lang, "btn_all_bookings")), KeyboardButton(text=t(lang, "btn_instructions"))])
 
     if role == "admin":
         rows.append([KeyboardButton(text=t(lang, "btn_partner_bookings"))])

@@ -271,7 +271,11 @@ async def closed_day_selected(
 
 @router.message(ButtonText("btn_barber_booking"))
 @router.message(ButtonText("btn_barber_booking_admin"))
-async def open_barber(message: Message, state: FSMContext, lang: str) -> None:
+async def open_barber(message: Message, state: FSMContext, lang: str, role: str) -> None:
+    if role == "admin":
+        await state.clear()
+        await message.answer(t(lang, "not_allowed"), reply_markup=main_menu_kb(lang, role))
+        return
     await state.clear()
     await state.set_state(BookingStates.await_address)
     await message.answer(t(lang, "ask_address"))
