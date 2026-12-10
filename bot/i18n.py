@@ -20,7 +20,6 @@ T: dict[str, dict[str, str]] = {
         "btn_all_bookings": "📅 Hamma bronlar",
         "btn_instructions": "📘 Bron yo'riqnomasi",
         "btn_barber_booking": "✂️ Sartaroshxona bron qilish",
-        "btn_barber_booking_admin": "✂️ Boshqa sartaroshxona bron qilish",
         "btn_admin_panel": "🛠 Admin panel",
         "btn_partner_bookings": "📅 Bronlar tarixi",
         "btn_work_schedule_edit": "🕒 Ish jadvalini o'zgartirish",
@@ -68,7 +67,7 @@ T: dict[str, dict[str, str]] = {
         "no_free_days": "Kelasi 7 kun ichida bo'sh kun yo'q.",
         "no_free_slots": "Bu kunda bo'sh vaqt qolmagan.",
         "slot_taken": "Afsuski, bu vaqt allaqachon band. Boshqa vaqtni tanlang.",
-        "session_expired": "Bu bron jarayoni eskirgan. Iltimos, menyudan «✂️ Boshqa sartaroshxona bron qilish»ni qaytadan tanlang.",
+        "session_expired": "Bu bron jarayoni eskirgan. Iltimos, menyudan «✂️ Sartaroshxona bron qilish»ni qaytadan tanlang.",
         "invalid_action": "Noto'g'ri amal. Qaytadan urinib ko'ring.",
         "booking_created": "✅ Bron yuborildi!\n🏪 {shop}\n📅 {date} ⏰ {time}\nSartaroshxona tasdiqlashini kuting.",
         "booking_reminder": "⏰ Eslatma: {shop}dagi broningiz boshlanishiga 10 daqiqa qoldi.\n📅 {date} ⏰ {time}",
@@ -81,7 +80,7 @@ T: dict[str, dict[str, str]] = {
             "📘 Foydalanuvchi yo'riqnomasi:\n\n"
             "• /start — botni boshlash yoki asosiy menyuni ochish.\n"
             "• /language — tilni almashtirish.\n\n"
-            "Bron qilish uchun «Boshqa sartaroshxona bron qilish»ni tanlang, tuman nomini yozing "
+            "Bron qilish uchun «✂️ Sartaroshxona bron qilish»ni tanlang, tuman nomini yozing "
             "(O'/Ö, G'/Ğ, Sh/Ş, Ch/Ç eski-yangi yozuvlari va ruscha nom ishlaydi), "
             "so'ng sartaroshxona va xizmatni tanlab, kelasi 7 kun ichidagi bo'sh kun hamda vaqtni belgilang.\n"
             "Bron tasdiqlash uchun adminiga yuboriladi.\n\n"
@@ -94,8 +93,7 @@ T: dict[str, dict[str, str]] = {
             "• «Bronlar tarixi» ichidan bugungi, haftalik yoki oylik bronlarni ko'ring.\n"
             "• «Ish jadvali» — ish boshlanish va tugash vaqtini, doimiy dam olish kunini sozlang.\n"
             "• «Ishlamaydigan kun» — muayyan dam olish kunini tanlang.\n"
-            "• «Boshqa sartaroshxona bron qilish» va «Hamma bronlar» orqali o'zingiz bron qilib, "
-            "bronlaringiz holatini ko'rishingiz mumkin."
+            "• «Hamma bronlar» orqali bronlaringiz tarixini ko'rishingiz mumkin."
         ),
         "instructions_superadmin": (
             "📘 Bosh admin yo'riqnomasi:\n\n"
@@ -176,7 +174,6 @@ T: dict[str, dict[str, str]] = {
         "btn_all_bookings": "📅 Все брони",
         "btn_instructions": "📘 Инструкция по бронированию",
         "btn_barber_booking": "✂️ Забронировать в барбершопе",
-        "btn_barber_booking_admin": "✂️ Забронировать в другом барбершопе",
         "btn_admin_panel": "🛠 Панель админа",
         "btn_partner_bookings": "📅 Брони",
         "btn_work_schedule_edit": "🕒 Изменить график работы",
@@ -332,7 +329,6 @@ T: dict[str, dict[str, str]] = {
         "btn_all_bookings": "📅 All bookings",
         "btn_instructions": "📘 Booking guide",
         "btn_barber_booking": "✂️ Book at a barbershop",
-        "btn_barber_booking_admin": "✂️ Book at another barbershop",
         "btn_admin_panel": "🛠 Admin panel",
         "btn_partner_bookings": "📅 Bookings",
         "btn_work_schedule_edit": "🕒 Edit work schedule",

@@ -312,7 +312,6 @@ def test_all_keyboards_buttons_and_links():
         texts = [btn.text for row in kb.keyboard for btn in row]
         if role == "admin":
             assert t("uz", "btn_barber_booking") not in texts
-            assert t("uz", "btn_barber_booking_admin") not in texts
         else:
             assert t("uz", "btn_barber_booking") in texts
         assert t("uz", "btn_all_bookings") in texts

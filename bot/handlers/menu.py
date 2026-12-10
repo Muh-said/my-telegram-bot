@@ -270,7 +270,6 @@ async def closed_day_selected(
 
 
 @router.message(ButtonText("btn_barber_booking"))
-@router.message(ButtonText("btn_barber_booking_admin"))
 async def open_barber(message: Message, state: FSMContext, lang: str, role: str) -> None:
     if role == "admin":
         await state.clear()
